@@ -1,10 +1,5 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -12,15 +7,103 @@
   --font-mono: var(--font-geist-mono);
 }
 
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+  --sidebar: #f8fafc;
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #09090b;
+    --foreground: #fafafa;
+    --sidebar: #111113;
   }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Animações para shadcn */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes slideInFromTop {
+  from { transform: translateY(-10px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes slideOutToTop {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-10px); opacity: 0; }
+}
+
+@keyframes slideInFromBottom {
+  from { transform: translateY(10px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes slideOutToBottom {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(10px); opacity: 0; }
+}
+
+@keyframes slideInFromLeft {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes slideOutToLeft {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}
+
+@keyframes slideInFromRight {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes slideOutToRight {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+
+@keyframes zoomIn95 {
+  from { transform: scale(0.95); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes zoomOut95 {
+  from { transform: scale(1); opacity: 1; }
+  to { transform: scale(0.95); opacity: 0; }
+}
+
+.data-\[state\=open\]\:animate-in[data-state="open"] {
+  animation: fadeIn 0.2s ease-out, slideInFromTop 0.2s ease-out;
+}
+
+.data-\[state\=closed\]\:animate-out[data-state="closed"] {
+  animation: fadeOut 0.2s ease-in, slideOutToTop 0.2s ease-in;
+}
+
+.data-\[state\=closed\]\:fade-out-0[data-state="closed"] { opacity: 0; }
+.data-\[state\=open\]\:fade-in-0[data-state="open"] { opacity: 1; }
+.data-\[state\=closed\]\:zoom-out-95[data-state="closed"] { transform: scale(0.95); }
+.data-\[state\=open\]\:zoom-in-95[data-state="open"] { transform: scale(1); }
+.data-\[state\=closed\]\:slide-out-to-left-1\/2[data-state="closed"] { transform: translateX(-50%); }
+.data-\[state\=open\]\:slide-in-from-left-1\/2[data-state="open"] { transform: translateX(-50%); }
+.data-\[state\=closed\]\:slide-out-to-top-\[48\%\][data-state="closed"] { transform: translateY(-48%); }
+.data-\[state\=open\]\:slide-in-from-top-\[48\%\][data-state="open"] { transform: translateY(-48%); }
+.data-\[side\=bottom\]\:slide-in-from-top-2[data-side="bottom"] { animation: slideInFromTop 0.2s ease-out; }
+.data-\[side\=top\]\:slide-in-from-bottom-2[data-side="top"] { animation: slideInFromBottom 0.2s ease-out; }
+.data-\[side\=left\]\:slide-in-from-right-2[data-side="left"] { animation: slideInFromRight 0.2s ease-out; }
+.data-\[side\=right\]\:slide-in-from-left-2[data-side="right"] { animation: slideInFromLeft 0.2s ease-out; }

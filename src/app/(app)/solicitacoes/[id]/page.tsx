@@ -1,0 +1,514 @@
+"use client"
+
+import { useState } from "react"
+import { useParams, useRouter } from "next/navigation"
+import Link from "next/link"
+import { ArrowLeft, Send, FileText, CheckCircle, RefreshCw } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardFooter,
+} from "@/components/ui/card"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import { Separator } from "@/components/ui/separator"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { PageHeader } from "@/components/page-header"
+import { StatusBadge } from "@/components/status-badge"
+import {
+  solicitacoesMock,
+  mensagensMock,
+  documentosMock,
+} from "@/lib/mock-data"
+
+const documentStatusBadge: Record<string, string> = {
+  SOLICITADO: "warning",
+  RECEBIDO: "info",
+  APROVADO: "success",
+  REJEITADO: "destructive",
+}
+
+function formatDate(dateStr: string) {
+  return new Date(dateStr).toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  })
+}
+
+function formatDateTime(dateStr: string) {
+  return new Date(dateStr).toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+}
+
+export default function SolicitacaoDetalhePage() {
+  const params = useParams()
+  const router = useRouter()
+  const id = params.id as string
+
+  const solicitacao = solicitacoesMock.find((s) => s.id === id)
+  const [novaMensagem, setNovaMensagem] = useState("")
+  const [mensagens, setMensagens] = useState(
+    mensagensMock.filter((m) => m.solicitacaoId === id)
+  )
+
+  if (!solicitacao) {
+    return (
+      <div className="p-6">
+        <PageHeader title="Solicitação não encontrada" />
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-16">
+            <FileText className="mb-4 h-12 w-12 text-zinc-300 dark:text-zinc-600" />
+            <p className="text-zinc-500 dark:text-zinc-400">
+              A solicitação que você está procurando não existe ou foi removida.
+            </p>
+            <Link href="/solicitacoes" className="mt-6">
+              <Button variant="outline">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Voltar para Solicitações
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  const documentos = documentosMock.filter(
+    (d) => d.solicitacao === solicitacao.id
+  )
+
+  const historicoMock = [
+    {
+      tipo: "criacao",
+      descricao: "Solicitação criada",
+      autor: solicitacao.responsavel.nome,
+      data: solicitacao.criadaEm,
+    },
+    {
+      tipo: "atribuicao",
+      descricao: `Atribuída a ${solicitacao.responsavel.nome}`,
+      autor: "Sistema",
+      data: solicitacao.criadaEm,
+    },
+    ...(solicitacao.status === "EM_EXECUCAO"
+      ? [
+          {
+            tipo: "progresso",
+            descricao: "Status alterado para Em Execução",
+            autor: solicitacao.responsavel.nome,
+            data: solicitacao.criadaEm,
+          },
+        ]
+      : []),
+    ...(solicitacao.status === "CONCLUIDA" && solicitacao.concluidaEm
+      ? [
+          {
+            tipo: "conclusao",
+            descricao: "Solicitação concluída",
+            autor: solicitacao.responsavel.nome,
+            data: solicitacao.concluidaEm,
+          },
+        ]
+      : []),
+    ...(solicitacao.status === "CANCELADA"
+      ? [
+          {
+            tipo: "cancelamento",
+            descricao: "Solicitação cancelada",
+            autor: solicitacao.responsavel.nome,
+            data: solicitacao.criadaEm,
+          },
+        ]
+      : []),
+  ]
+
+  const handleEnviarMensagem = () => {
+    if (!novaMensagem.trim()) return
+
+    const msg = {
+      id: `msg-${Date.now()}`,
+      solicitacaoId: solicitacao.id,
+      autor: { nome: "Você" },
+      texto: novaMensagem,
+      criadaEm: new Date().toISOString(),
+      lida: true,
+    }
+
+    setMensagens((prev) => [...prev, msg])
+    setNovaMensagem("")
+  }
+
+  const handleConcluir = () => {
+    alert("Solicitação concluída com sucesso!")
+    router.refresh()
+  }
+
+  const handleReabrir = () => {
+    alert("Solicitação reaberta com sucesso!")
+    router.refresh()
+  }
+
+  return (
+    <div className="p-6">
+      {/* Back link */}
+      <Link
+        href="/solicitacoes"
+        className="mb-4 inline-flex items-center text-sm text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-50"
+      >
+        <ArrowLeft className="mr-1 h-4 w-4" />
+        Voltar para Solicitações
+      </Link>
+
+      <PageHeader title={solicitacao.titulo} />
+
+      {/* Tabs */}
+      <Tabs defaultValue="informacoes" className="mt-2">
+        <TabsList>
+          <TabsTrigger value="informacoes">Informações</TabsTrigger>
+          <TabsTrigger value="comunicacao">Comunicação</TabsTrigger>
+          <TabsTrigger value="documentos">Documentos</TabsTrigger>
+          <TabsTrigger value="historico">Histórico</TabsTrigger>
+        </TabsList>
+
+        {/* Tab: Informações */}
+        <TabsContent value="informacoes" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Detalhes da Solicitação</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <Label className="text-xs text-zinc-500 dark:text-zinc-400">
+                    Cliente
+                  </Label>
+                  <p className="mt-1 text-sm font-medium">
+                    {solicitacao.cliente.nome}
+                  </p>
+                </div>
+                <div>
+                  <Label className="text-xs text-zinc-500 dark:text-zinc-400">
+                    Responsável
+                  </Label>
+                  <p className="mt-1 text-sm font-medium">
+                    {solicitacao.responsavel.nome}
+                  </p>
+                </div>
+                <div>
+                  <Label className="text-xs text-zinc-500 dark:text-zinc-400">
+                    Prazo
+                  </Label>
+                  <p className="mt-1 text-sm font-medium">
+                    {solicitacao.prazo?.data
+                      ? formatDate(solicitacao.prazo.data)
+                      : "Sem prazo definido"}
+                  </p>
+                </div>
+                <div>
+                  <Label className="text-xs text-zinc-500 dark:text-zinc-400">
+                    Status
+                  </Label>
+                  <div className="mt-1">
+                    <StatusBadge status={solicitacao.status} />
+                  </div>
+                </div>
+              </div>
+
+              {solicitacao.processo && (
+                <div>
+                  <Label className="text-xs text-zinc-500 dark:text-zinc-400">
+                    Processo Vinculado
+                  </Label>
+                  <p className="mt-1 text-sm font-medium">
+                    {solicitacao.processo.nome}
+                  </p>
+                </div>
+              )}
+
+              <Separator />
+
+              <div className="flex flex-wrap gap-3">
+                {(solicitacao.status === "ABERTA" ||
+                  solicitacao.status === "EM_EXECUCAO" ||
+                  solicitacao.status === "EM_ANALISE" ||
+                  solicitacao.status === "AGUARDANDO_CLIENTE") && (
+                  <Button onClick={handleConcluir}>
+                    <CheckCircle className="mr-2 h-4 w-4" />
+                    Concluir
+                  </Button>
+                )}
+                {(solicitacao.status === "CONCLUIDA" ||
+                  solicitacao.status === "CANCELADA") && (
+                  <Button variant="outline" onClick={handleReabrir}>
+                    <RefreshCw className="mr-2 h-4 w-4" />
+                    Reabrir
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Tab: Comunicação */}
+        <TabsContent value="comunicacao">
+          <Card>
+            <CardHeader>
+              <CardTitle>Comunicação</CardTitle>
+              <CardDescription>
+                {mensagens.length} mensagem
+                {mensagens.length !== 1 ? "ens" : ""}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ScrollArea className="h-[400px] pr-4">
+                {mensagens.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                    Nenhuma mensagem ainda. Envie a primeira mensagem abaixo.
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    {mensagens.map((msg) => (
+                      <div
+                        key={msg.id}
+                        className="rounded-lg border border-zinc-100 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                            {msg.autor.nome}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-zinc-400">
+                              {formatDateTime(msg.criadaEm)}
+                            </span>
+                            {!msg.lida && (
+                              <span className="inline-block h-2 w-2 rounded-full bg-blue-500" />
+                            )}
+                          </div>
+                        </div>
+                        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">
+                          {msg.texto}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </ScrollArea>
+            </CardContent>
+            <CardFooter className="flex-col gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+              <Textarea
+                placeholder="Digite sua mensagem..."
+                rows={3}
+                value={novaMensagem}
+                onChange={(e) => setNovaMensagem(e.target.value)}
+              />
+              <div className="flex w-full justify-end">
+                <Button onClick={handleEnviarMensagem}>
+                  <Send className="mr-2 h-4 w-4" />
+                  Enviar
+                </Button>
+              </div>
+            </CardFooter>
+          </Card>
+        </TabsContent>
+
+        {/* Tab: Documentos */}
+        <TabsContent value="documentos">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle>Documentos</CardTitle>
+                <CardDescription>
+                  {documentos.length} documento
+                  {documentos.length !== 1 ? "s" : ""} vinculado
+                  {documentos.length !== 1 ? "s" : ""}
+                </CardDescription>
+              </div>
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button variant="outline" size="sm">
+                    Solicitar Documento
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Solicitar Documento</DialogTitle>
+                    <DialogDescription>
+                      Preencha os detalhes para solicitar um novo documento ao
+                      cliente.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4 py-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="doc-nome">Nome do Documento</Label>
+                      <Input
+                        id="doc-nome"
+                        placeholder="Ex: Contrato Social"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="doc-categoria">Categoria</Label>
+                      <Input
+                        id="doc-categoria"
+                        placeholder="Ex: Jurídico"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="doc-descricao">Descrição</Label>
+                      <Textarea
+                        id="doc-descricao"
+                        placeholder="Detalhes do documento solicitado..."
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button
+                      onClick={() =>
+                        alert(
+                          "Documento solicitado com sucesso! (simulado)"
+                        )
+                      }
+                    >
+                      Solicitar
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </CardHeader>
+            <CardContent>
+              {documentos.length === 0 ? (
+                <p className="py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                  Nenhum documento vinculado a esta solicitação.
+                </p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Nome</TableHead>
+                      <TableHead>Categoria</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Data</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {documentos.map((doc) => (
+                      <TableRow key={doc.id}>
+                        <TableCell className="font-medium">
+                          {doc.nome}
+                        </TableCell>
+                        <TableCell className="text-zinc-600 dark:text-zinc-400">
+                          {doc.categoria}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              documentStatusBadge[
+                                doc.status
+                              ] as "warning" | "info" | "success" | "destructive"
+                            }
+                          >
+                            {doc.status === "SOLICITADO" && "Solicitado"}
+                            {doc.status === "RECEBIDO" && "Recebido"}
+                            {doc.status === "APROVADO" && "Aprovado"}
+                            {doc.status === "REJEITADO" && "Rejeitado"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-sm text-zinc-500 dark:text-zinc-400">
+                          {formatDate(doc.enviadoEm)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Tab: Histórico */}
+        <TabsContent value="historico">
+          <Card>
+            <CardHeader>
+              <CardTitle>Histórico</CardTitle>
+              <CardDescription>
+                Acompanhe as alterações no status e atividades da solicitação.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="relative space-y-0">
+                {historicoMock.map((evento, idx) => (
+                  <div key={idx} className="relative flex gap-4 pb-8 last:pb-0">
+                    {/* Timeline line */}
+                    {idx < historicoMock.length - 1 && (
+                      <div className="absolute left-[7px] top-4 h-full w-px bg-zinc-200 dark:bg-zinc-700" />
+                    )}
+
+                    {/* Timeline dot */}
+                    <div className="relative flex h-4 w-4 shrink-0 items-center justify-center">
+                      <div
+                        className={`h-4 w-4 rounded-full border-2 ${
+                          evento.tipo === "criacao"
+                            ? "border-blue-500 bg-blue-100 dark:bg-blue-900"
+                            : evento.tipo === "conclusao"
+                              ? "border-green-500 bg-green-100 dark:bg-green-900"
+                              : evento.tipo === "cancelamento"
+                                ? "border-red-500 bg-red-100 dark:bg-red-900"
+                                : "border-zinc-400 bg-zinc-100 dark:bg-zinc-800"
+                        }`}
+                      />
+                    </div>
+
+                    {/* Content */}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                        {evento.descricao}
+                      </p>
+                      <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                        {evento.autor} — {formatDateTime(evento.data)}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}
