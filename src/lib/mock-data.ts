@@ -10,10 +10,10 @@ import type {
 } from "@/types"
 
 export const membrosMock: Membro[] = [
-  { id: "m1", nome: "Carlos Silva", email: "carlos@escritorio.com", cargo: "Contador", status: "ATIVO", solicitacoesAtribuidas: 12 },
-  { id: "m2", nome: "Ana Oliveira", email: "ana@escritorio.com", cargo: "Analista Fiscal", status: "ATIVO", solicitacoesAtribuidas: 8 },
-  { id: "m3", nome: "Pedro Santos", email: "pedro@escritorio.com", cargo: "Analista DP", status: "ATIVO", solicitacoesAtribuidas: 15 },
-  { id: "m4", nome: "Marina Costa", email: "marina@escritorio.com", cargo: "Auxiliar", status: "ATIVO", solicitacoesAtribuidas: 5 },
+  { id: "m1", nome: "Carlos Silva", email: "carlos@escritorio.com", senha: "Dev1234@", cargo: "Contador", status: "ATIVO", solicitacoesAtribuidas: 12 },
+  { id: "m2", nome: "Ana Oliveira", email: "ana@escritorio.com", senha: "Dev1234@", cargo: "Analista Fiscal", status: "ATIVO", solicitacoesAtribuidas: 8 },
+  { id: "m3", nome: "Pedro Santos", email: "pedro@escritorio.com", senha: "Dev1234@", cargo: "Analista DP", status: "ATIVO", solicitacoesAtribuidas: 15 },
+  { id: "m4", nome: "Marina Costa", email: "marina@escritorio.com", senha: "Dev1234@", cargo: "Auxiliar", status: "ATIVO", solicitacoesAtribuidas: 5 },
 ]
 
 export const clientesMock: Cliente[] = [

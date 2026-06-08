@@ -51,6 +51,7 @@ export interface Membro {
   id: string
   nome: string
   email: string
+  senha?: string
   cargo: string
   avatar?: string
   status: "ATIVO" | "INATIVO"

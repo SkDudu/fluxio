@@ -1,6 +1,8 @@
 "use client"
 
-import { Bell, Search, Menu } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { Bell, Search, Menu, LogOut, User, Settings } from "lucide-react"
+import { useAuth } from "@/contexts/auth-context"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -20,11 +22,22 @@ import {
 import { AppSidebar } from "./app-sidebar"
 
 interface AppHeaderProps {
-  onMenuToggle?: () => void
   currentPath?: string
 }
 
 export function AppHeader({ currentPath = "" }: AppHeaderProps) {
+  const router = useRouter()
+  const { user, logout } = useAuth()
+
+  function handleLogout() {
+    logout()
+    router.push("/login")
+  }
+
+  const initials = user?.nome
+    ? user.nome.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()
+    : "??"
+
   return (
     <header className="flex h-14 items-center gap-4 border-b border-zinc-200 bg-white px-4 dark:border-zinc-800 dark:bg-zinc-950 md:px-6">
       {/* Mobile sidebar trigger */}
@@ -64,23 +77,31 @@ export function AppHeader({ currentPath = "" }: AppHeaderProps) {
           <Button variant="ghost" size="icon" className="rounded-full">
             <Avatar className="h-8 w-8">
               <AvatarFallback className="bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                CS
+                {initials}
               </AvatarFallback>
             </Avatar>
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuContent align="end" className="w-52">
           <DropdownMenuLabel>
             <div className="flex flex-col">
-              <span>Carlos Silva</span>
-              <span className="text-xs font-normal text-zinc-500">carlos@escritorio.com</span>
+              <span>{user?.nome}</span>
+              <span className="text-xs font-normal text-zinc-500">{user?.email}</span>
+              <span className="mt-0.5 text-xs font-normal text-zinc-400">{user?.cargo}</span>
             </div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem>Perfil</DropdownMenuItem>
-          <DropdownMenuItem>Configurações</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => router.push("/equipe/" + user?.id)}>
+            <User className="mr-2 h-4 w-4" />
+            Perfil
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => router.push("/configuracoes")}>
+            <Settings className="mr-2 h-4 w-4" />
+            Configurações
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem className="text-red-600 dark:text-red-400">
+          <DropdownMenuItem onClick={handleLogout} className="text-red-600 dark:text-red-400">
+            <LogOut className="mr-2 h-4 w-4" />
             Sair
           </DropdownMenuItem>
         </DropdownMenuContent>
