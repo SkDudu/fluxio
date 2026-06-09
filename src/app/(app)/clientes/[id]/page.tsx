@@ -1,8 +1,8 @@
 "use client"
 
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import Link from "next/link"
-import { useParams } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -22,17 +22,23 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import { Separator } from "@/components/ui/separator"
 import { PageHeader } from "@/components/page-header"
 import { StatusBadge, StatusIndicator } from "@/components/status-badge"
-import {
-  clientesMock,
-  solicitacoesMock,
-  processosMock,
-  documentosMock,
-  contratosMock,
-  cobrancasMock,
-} from "@/lib/mock-data"
+import { useData } from "@/lib/data-service"
+import { removeCliente } from "@/lib/data-store"
+import { removerUsuario } from "@/lib/auth-service"
+import { Can } from "@/components/can"
+import { useAuth } from "@/contexts/auth-context"
 import {
   ArrowLeft,
   Building2,
@@ -44,6 +50,8 @@ import {
   Calendar,
   User,
   Banknote,
+  Trash2,
+  AlertTriangle,
 } from "lucide-react"
 
 const statusLabel: Record<string, string> = {
@@ -80,46 +88,50 @@ const documentoStatusLabel: Record<string, string> = {
 
 export default function ClienteDetailPage() {
   const params = useParams()
+  const router = useRouter()
   const id = params.id as string
+  const { pode } = useAuth()
+  const { clientes, solicitacoes, processos, documentos, contratos, cobrancas } = useData()
+  const [removerOpen, setRemoverOpen] = useState(false)
 
   const cliente = useMemo(
-    () => clientesMock.find((c) => c.id === id),
-    [id]
+    () => clientes.find((c) => c.id === id),
+    [id, clientes]
   )
 
   const solicitacoesDoCliente = useMemo(
-    () => solicitacoesMock.filter((s) => s.cliente.id === id),
-    [id]
+    () => solicitacoes.filter((s) => s.cliente.id === id),
+    [id, solicitacoes]
   )
 
   const processosDoCliente = useMemo(
-    () => processosMock.filter((p) => p.cliente.id === id),
-    [id]
+    () => processos.filter((p) => p.cliente.id === id),
+    [id, processos]
   )
 
   const documentosDoCliente = useMemo(
     () =>
-      documentosMock.filter((d) => {
-        const clienteDoc = clientesMock.find((c) => c.nome === d.cliente)
+      documentos.filter((d) => {
+        const clienteDoc = clientes.find((c) => c.nome === d.cliente)
         return clienteDoc?.id === id
       }),
-    [id]
+    [id, documentos, clientes]
   )
 
   const contratosDoCliente = useMemo(
-    () => contratosMock.filter((c) => {
-      const clienteContrato = clientesMock.find((cl) => cl.nome === c.cliente)
+    () => contratos.filter((c) => {
+      const clienteContrato = clientes.find((cl) => cl.nome === c.cliente)
       return clienteContrato?.id === id
     }),
-    [id]
+    [id, contratos, clientes]
   )
 
   const cobrancasDoCliente = useMemo(
-    () => cobrancasMock.filter((c) => {
-      const clienteCobranca = clientesMock.find((cl) => cl.nome === c.cliente)
+    () => cobrancas.filter((c) => {
+      const clienteCobranca = clientes.find((cl) => cl.nome === c.cliente)
       return clienteCobranca?.id === id
     }),
-    [id]
+    [id, cobrancas, clientes]
   )
 
   if (!cliente) {
@@ -145,6 +157,12 @@ export default function ClienteDetailPage() {
         </Card>
       </div>
     )
+  }
+
+  const handleRemoverCliente = () => {
+    removeCliente(id)
+    removerUsuario(id)
+    router.push("/clientes")
   }
 
   return (
@@ -244,6 +262,24 @@ export default function ClienteDetailPage() {
                   </div>
                   <div className="space-y-1">
                     <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">
+                      E-mail
+                    </p>
+                    <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                      {cliente.email || <span className="text-zinc-300 dark:text-zinc-600">Não informado</span>}
+                    </p>
+                  </div>
+                  {cliente.telefone && (
+                    <div className="space-y-1">
+                      <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">
+                        Telefone
+                      </p>
+                      <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                        {cliente.telefone}
+                      </p>
+                    </div>
+                  )}
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">
                       Membro desde
                     </p>
                     <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
@@ -271,6 +307,39 @@ export default function ClienteDetailPage() {
                     Novo Processo
                   </Link>
                 </Button>
+                <Can permissao="clientes.excluir">
+                  <Dialog open={removerOpen} onOpenChange={setRemoverOpen}>
+                    <DialogTrigger asChild>
+                      <Button className="w-full justify-start" variant="outline">
+                        <Trash2 className="mr-2 h-4 w-4 text-red-500" />
+                        <span className="text-red-600 dark:text-red-400">Remover Cliente</span>
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                          <AlertTriangle className="h-5 w-5 text-red-500" />
+                          Remover Cliente
+                        </DialogTitle>
+                        <DialogDescription>
+                          Tem certeza que deseja remover <strong>{cliente.nome}</strong>?
+                          Esta ação irá remover todos os dados relacionados, incluindo
+                          solicitações, processos, documentos, contratos e cobranças
+                          deste cliente.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => setRemoverOpen(false)}>
+                          Cancelar
+                        </Button>
+                        <Button variant="destructive" onClick={handleRemoverCliente}>
+                          <Trash2 className="mr-2 h-4 w-4" />
+                          Remover
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </Can>
               </CardContent>
             </Card>
           </div>

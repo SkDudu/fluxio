@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { cobrancasMock } from "@/lib/mock-data"
+import { useData } from "@/lib/data-service"
 import type { Cobranca } from "@/types"
 
 function formatCurrency(value: number) {
@@ -32,6 +32,7 @@ const statusVariant: Record<Cobranca["status"], "warning" | "success" | "destruc
 }
 
 export default function CobrancasPage() {
+  const { cobrancas } = useData()
   return (
     <div className="space-y-6">
       <PageHeader
@@ -57,14 +58,14 @@ export default function CobrancasPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {cobrancasMock.length === 0 ? (
+            {cobrancas.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={5} className="h-24 text-center text-sm text-zinc-500">
                   Nenhuma cobrança encontrada.
                 </TableCell>
               </TableRow>
             ) : (
-              cobrancasMock.map((cobranca) => (
+              cobrancas.map((cobranca) => (
                 <TableRow key={cobranca.id}>
                   <TableCell className="font-medium">{cobranca.cliente}</TableCell>
                   <TableCell>{formatCurrency(cobranca.valor)}</TableCell>

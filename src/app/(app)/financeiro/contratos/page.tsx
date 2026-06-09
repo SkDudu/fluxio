@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { contratosMock } from "@/lib/mock-data"
+import { useData } from "@/lib/data-service"
 import type { Contrato } from "@/types"
 
 function formatCurrency(value: number) {
@@ -27,6 +27,7 @@ const statusVariant: Record<Contrato["status"], "success" | "secondary"> = {
 }
 
 export default function ContratosPage() {
+  const { contratos } = useData()
   return (
     <div className="space-y-6">
       <PageHeader
@@ -54,14 +55,14 @@ export default function ContratosPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {contratosMock.length === 0 ? (
+            {contratos.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={5} className="h-24 text-center text-sm text-zinc-500">
                   Nenhum contrato encontrado.
                 </TableCell>
               </TableRow>
             ) : (
-              contratosMock.map((contrato) => (
+              contratos.map((contrato) => (
                 <TableRow key={contrato.id}>
                   <TableCell className="font-medium">{contrato.cliente}</TableCell>
                   <TableCell>{formatCurrency(contrato.valor)}</TableCell>

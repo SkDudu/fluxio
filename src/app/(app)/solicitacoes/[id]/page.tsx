@@ -1,9 +1,9 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useMemo } from "react"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeft, Send, FileText, CheckCircle, RefreshCw } from "lucide-react"
+import { ArrowLeft, Send, FileText, CheckCircle, RefreshCw, Upload, Bell } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -45,11 +45,9 @@ import { Separator } from "@/components/ui/separator"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { PageHeader } from "@/components/page-header"
 import { StatusBadge } from "@/components/status-badge"
-import {
-  solicitacoesMock,
-  mensagensMock,
-  documentosMock,
-} from "@/lib/mock-data"
+import { useData } from "@/lib/data-service"
+import { useAuth } from "@/contexts/auth-context"
+import { addDocumento, addMensagem, updateSolicitacaoStatus } from "@/lib/data-store"
 
 const documentStatusBadge: Record<string, string> = {
   SOLICITADO: "warning",
@@ -80,12 +78,40 @@ export default function SolicitacaoDetalhePage() {
   const params = useParams()
   const router = useRouter()
   const id = params.id as string
+  const { user } = useAuth()
+  const { solicitacoes, mensagens: mensagensData, documentos, processos } = useData()
 
-  const solicitacao = solicitacoesMock.find((s) => s.id === id)
+  const solicitacao = solicitacoes.find((s) => s.id === id)
+  const ehResponsavel = user?.id === solicitacao?.responsavel.id
+
+  const temDocumentosPendentes = useMemo(() => {
+    if (!solicitacao) return false
+    const docsDaSol = documentos.filter((d) => d.solicitacao === solicitacao.id)
+    return docsDaSol.some((d) => d.status === "SOLICITADO")
+  }, [documentos, solicitacao])
+
+  const docsPendentes = useMemo(() => {
+    if (!solicitacao) return []
+    return documentos.filter((d) => d.solicitacao === solicitacao.id && d.status === "SOLICITADO")
+  }, [documentos, solicitacao])
+
+  const proximaSolicitacao = useMemo(() => {
+    if (!solicitacao || !solicitacao.processo) return null
+    const processo = processos.find((p) => p.id === solicitacao.processo!.id)
+    if (!processo) return null
+    const idx = processo.solicitacoes.findIndex((s) => s.id === solicitacao.id)
+    if (idx === -1 || idx >= processo.solicitacoes.length - 1) return null
+    return processo.solicitacoes[idx + 1]
+  }, [solicitacao, processos])
   const [novaMensagem, setNovaMensagem] = useState("")
   const [mensagens, setMensagens] = useState(
-    mensagensMock.filter((m) => m.solicitacaoId === id)
+    mensagensData.filter((m) => m.solicitacaoId === id)
   )
+  const [docDialogOpen, setDocDialogOpen] = useState(false)
+  const [docNome, setDocNome] = useState("")
+  const [docCategoria, setDocCategoria] = useState("")
+  const [docDescricao, setDocDescricao] = useState("")
+  const [refreshKey, setRefreshKey] = useState(0)
 
   if (!solicitacao) {
     return (
@@ -109,8 +135,9 @@ export default function SolicitacaoDetalhePage() {
     )
   }
 
-  const documentos = documentosMock.filter(
-    (d) => d.solicitacao === solicitacao.id
+  const documentosDaSolicitacao = useMemo(
+    () => documentos.filter((d) => d.solicitacao === solicitacao.id),
+    [documentos, solicitacao.id, refreshKey]
   )
 
   const historicoMock = [
@@ -163,25 +190,123 @@ export default function SolicitacaoDetalhePage() {
 
     const msg = {
       id: `msg-${Date.now()}`,
+      clienteId: solicitacao.cliente.id,
       solicitacaoId: solicitacao.id,
-      autor: { nome: "Você" },
+      autor: { nome: "Você", perfil: "EQUIPE" as const },
       texto: novaMensagem,
+      tipo: "manual" as const,
       criadaEm: new Date().toISOString(),
       lida: true,
     }
 
+    addMensagem(msg)
     setMensagens((prev) => [...prev, msg])
     setNovaMensagem("")
   }
 
   const handleConcluir = () => {
-    alert("Solicitação concluída com sucesso!")
-    router.refresh()
+    updateSolicitacaoStatus(solicitacao.id, "CONCLUIDA", new Date().toISOString())
+
+    addMensagem({
+      id: `msg-${Date.now()}`,
+      clienteId: solicitacao.cliente.id,
+      solicitacaoId: solicitacao.id,
+      autor: { nome: user?.nome ?? "Sistema", perfil: "EQUIPE" },
+      texto: "Solicitação concluída.",
+      tipo: "manual",
+      criadaEm: new Date().toISOString(),
+      lida: false,
+    })
+
+    if (proximaSolicitacao) {
+      router.push(`/solicitacoes/${proximaSolicitacao.id}`)
+    } else {
+      router.push("/solicitacoes")
+    }
   }
 
   const handleReabrir = () => {
     alert("Solicitação reaberta com sucesso!")
     router.refresh()
+  }
+
+  const handleSolicitarDocumento = () => {
+    if (!docNome.trim() || !docCategoria.trim()) return
+
+    const novoDocumento = {
+      id: `d${Date.now()}`,
+      nome: docNome.trim(),
+      tipo: "application/pdf",
+      cliente: solicitacao.cliente.nome,
+      processo: solicitacao.processo?.nome,
+      solicitacao: solicitacao.id,
+      categoria: docCategoria.trim(),
+      enviadoEm: new Date().toISOString().split("T")[0],
+      status: "SOLICITADO" as const,
+    }
+
+    addDocumento(novoDocumento)
+
+    const mensagemTexto = docDescricao.trim()
+      ? `Documento solicitado ao cliente: ${docNome.trim()}.\nDescrição: ${docDescricao.trim()}`
+      : `Documento solicitado ao cliente: ${docNome.trim()}.`
+
+    const msgCompartilhada = {
+      id: `msg-${Date.now()}`,
+      clienteId: solicitacao.cliente.id,
+      solicitacaoId: solicitacao.id,
+      autor: { nome: user?.nome ?? "Sistema", perfil: "EQUIPE" },
+      texto: mensagemTexto,
+      tipo: "manual",
+      criadaEm: new Date().toISOString(),
+      lida: false,
+      documentoId: novoDocumento.id,
+    }
+
+    addMensagem(msgCompartilhada)
+
+    setMensagens((prev) => [
+      ...prev,
+      {
+        ...msgCompartilhada,
+        lida: true,
+      },
+    ])
+
+    setDocNome("")
+    setDocCategoria("")
+    setDocDescricao("")
+    setDocDialogOpen(false)
+    setRefreshKey((k) => k + 1)
+  }
+
+  const handleReenviarSolicitacao = (doc: { id: string; nome: string }) => {
+    addMensagem({
+      id: `msg-${Date.now()}`,
+      clienteId: solicitacao.cliente.id,
+      solicitacaoId: solicitacao.id,
+      autor: { nome: user?.nome ?? "Sistema", perfil: "EQUIPE" },
+      texto: `📄 Reenvio de solicitação de documento: ${doc.nome}. Por favor, envie o documento.`,
+      tipo: "manual",
+      criadaEm: new Date().toISOString(),
+      lida: false,
+      documentoId: doc.id,
+    })
+
+    setMensagens((prev) => [
+      ...prev,
+      {
+        id: `msg-local-${Date.now()}`,
+        clienteId: solicitacao.cliente.id,
+        solicitacaoId: solicitacao.id,
+        autor: { nome: user?.nome ?? "Sistema", perfil: "EQUIPE" },
+        texto: `📄 Reenvio de solicitação de documento: ${doc.nome}. Por favor, envie o documento.`,
+        tipo: "manual",
+        criadaEm: new Date().toISOString(),
+        lida: true,
+        documentoId: doc.id,
+      },
+    ])
   }
 
   return (
@@ -263,14 +388,42 @@ export default function SolicitacaoDetalhePage() {
 
               <Separator />
 
+              {temDocumentosPendentes && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/30">
+                  <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
+                    Documentos pendentes para conclusão
+                  </p>
+                  <ul className="mt-2 list-inside list-disc space-y-1 text-sm text-amber-700 dark:text-amber-400">
+                    {docsPendentes.map((doc) => (
+                      <li key={doc.id}>
+                        {doc.nome}{" "}
+                        <span className="text-amber-500">({doc.categoria})</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 text-xs text-amber-600 dark:text-amber-500">
+                    Aguarde o recebimento de todos os documentos para concluir.
+                  </p>
+                </div>
+              )}
+
               <div className="flex flex-wrap gap-3">
                 {(solicitacao.status === "ABERTA" ||
                   solicitacao.status === "EM_EXECUCAO" ||
                   solicitacao.status === "EM_ANALISE" ||
                   solicitacao.status === "AGUARDANDO_CLIENTE") && (
-                  <Button onClick={handleConcluir}>
+                  <Button
+                    onClick={handleConcluir}
+                    disabled={temDocumentosPendentes}
+                    title={
+                      temDocumentosPendentes
+                        ? "Aguardando envio de documentos pendentes"
+                        : ""
+                    }
+                  >
                     <CheckCircle className="mr-2 h-4 w-4" />
                     Concluir
+                    {proximaSolicitacao && " e Avançar"}
                   </Button>
                 )}
                 {(solicitacao.status === "CONCLUIDA" ||
@@ -303,29 +456,48 @@ export default function SolicitacaoDetalhePage() {
                   </p>
                 ) : (
                   <div className="space-y-4">
-                    {mensagens.map((msg) => (
-                      <div
-                        key={msg.id}
-                        className="rounded-lg border border-zinc-100 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                            {msg.autor.nome}
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs text-zinc-400">
-                              {formatDateTime(msg.criadaEm)}
-                            </span>
-                            {!msg.lida && (
-                              <span className="inline-block h-2 w-2 rounded-full bg-blue-500" />
-                            )}
+                    {mensagens.map((msg) => {
+                      const docVinculado = msg.documentoId
+                        ? documentosDaSolicitacao.find((d) => d.id === msg.documentoId)
+                        : undefined
+
+                      return (
+                        <div key={msg.id}>
+                          <div
+                            className="rounded-lg border border-zinc-100 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900"
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                                {msg.autor.nome}
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs text-zinc-400">
+                                  {formatDateTime(msg.criadaEm)}
+                                </span>
+                                {!msg.lida && (
+                                  <span className="inline-block h-2 w-2 rounded-full bg-blue-500" />
+                                )}
+                              </div>
+                            </div>
+                            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">
+                              {msg.texto}
+                            </p>
                           </div>
+
+                          {/* Card de status do documento no escritório */}
+                          {docVinculado && docVinculado.status === "RECEBIDO" && (
+                            <div className="ml-6 mt-2 rounded-lg border border-green-200 bg-green-50 p-3 dark:border-green-800 dark:bg-green-950/30">
+                              <div className="flex items-center gap-2">
+                                <CheckCircle className="h-4 w-4 text-green-500" />
+                                <span className="text-sm text-green-700 dark:text-green-400">
+                                  Documento recebido: {docVinculado.nome}
+                                </span>
+                              </div>
+                            </div>
+                          )}
                         </div>
-                        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">
-                          {msg.texto}
-                        </p>
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
                 )}
               </ScrollArea>
@@ -354,12 +526,12 @@ export default function SolicitacaoDetalhePage() {
               <div>
                 <CardTitle>Documentos</CardTitle>
                 <CardDescription>
-                  {documentos.length} documento
-                  {documentos.length !== 1 ? "s" : ""} vinculado
-                  {documentos.length !== 1 ? "s" : ""}
+                  {documentosDaSolicitacao.length} documento
+                  {documentosDaSolicitacao.length !== 1 ? "s" : ""} vinculado
+                  {documentosDaSolicitacao.length !== 1 ? "s" : ""}
                 </CardDescription>
               </div>
-              <Dialog>
+              <Dialog open={docDialogOpen} onOpenChange={setDocDialogOpen}>
                 <DialogTrigger asChild>
                   <Button variant="outline" size="sm">
                     Solicitar Documento
@@ -379,6 +551,8 @@ export default function SolicitacaoDetalhePage() {
                       <Input
                         id="doc-nome"
                         placeholder="Ex: Contrato Social"
+                        value={docNome}
+                        onChange={(e) => setDocNome(e.target.value)}
                       />
                     </div>
                     <div className="space-y-2">
@@ -386,6 +560,8 @@ export default function SolicitacaoDetalhePage() {
                       <Input
                         id="doc-categoria"
                         placeholder="Ex: Jurídico"
+                        value={docCategoria}
+                        onChange={(e) => setDocCategoria(e.target.value)}
                       />
                     </div>
                     <div className="space-y-2">
@@ -393,17 +569,17 @@ export default function SolicitacaoDetalhePage() {
                       <Textarea
                         id="doc-descricao"
                         placeholder="Detalhes do documento solicitado..."
+                        value={docDescricao}
+                        onChange={(e) => setDocDescricao(e.target.value)}
                       />
                     </div>
                   </div>
                   <DialogFooter>
-                    <Button
-                      onClick={() =>
-                        alert(
-                          "Documento solicitado com sucesso! (simulado)"
-                        )
-                      }
-                    >
+                    <Button variant="outline" onClick={() => setDocDialogOpen(false)}>
+                      Cancelar
+                    </Button>
+                    <Button onClick={handleSolicitarDocumento} disabled={!docNome.trim() || !docCategoria.trim()}>
+                      <Upload className="mr-2 h-4 w-4" />
                       Solicitar
                     </Button>
                   </DialogFooter>
@@ -411,7 +587,7 @@ export default function SolicitacaoDetalhePage() {
               </Dialog>
             </CardHeader>
             <CardContent>
-              {documentos.length === 0 ? (
+              {documentosDaSolicitacao.length === 0 ? (
                 <p className="py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
                   Nenhum documento vinculado a esta solicitação.
                 </p>
@@ -422,11 +598,13 @@ export default function SolicitacaoDetalhePage() {
                       <TableHead>Nome</TableHead>
                       <TableHead>Categoria</TableHead>
                       <TableHead>Status</TableHead>
-                      <TableHead>Data</TableHead>
+                      <TableHead>Solicitado em</TableHead>
+                      <TableHead>Recebido em</TableHead>
+                      <TableHead className="text-right">Ações</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {documentos.map((doc) => (
+                    {documentosDaSolicitacao.map((doc) => (
                       <TableRow key={doc.id}>
                         <TableCell className="font-medium">
                           {doc.nome}
@@ -450,6 +628,21 @@ export default function SolicitacaoDetalhePage() {
                         </TableCell>
                         <TableCell className="text-sm text-zinc-500 dark:text-zinc-400">
                           {formatDate(doc.enviadoEm)}
+                        </TableCell>
+                        <TableCell className="text-sm text-zinc-500 dark:text-zinc-400">
+                          {doc.recebidoEm ? formatDate(doc.recebidoEm) : "—"}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {ehResponsavel && doc.status === "SOLICITADO" && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleReenviarSolicitacao(doc)}
+                            >
+                              <Bell className="mr-1 h-3.5 w-3.5" />
+                              Reenviar
+                            </Button>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}

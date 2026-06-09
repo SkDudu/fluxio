@@ -22,15 +22,17 @@ import {
 } from "@/components/ui/table"
 import { PageHeader } from "@/components/page-header"
 import { StatusIndicator } from "@/components/status-badge"
-import { clientesMock } from "@/lib/mock-data"
+import { useData } from "@/lib/data-service"
+import { Can } from "@/components/can"
 import { Search, Plus, Eye, Users } from "lucide-react"
 
 export default function ClientesPage() {
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState<string>("todos")
+  const { clientes } = useData()
 
   const filtered = useMemo(() => {
-    return clientesMock.filter((c) => {
+    return clientes.filter((c) => {
       const matchesSearch =
         !search ||
         c.nome.toLowerCase().includes(search.toLowerCase()) ||
@@ -47,12 +49,14 @@ export default function ClientesPage() {
         title="Clientes"
         description="Gerencie os clientes do escritório"
         actions={
-          <Button asChild>
-            <Link href="/clientes/novo">
-              <Plus className="h-4 w-4" />
-              Novo Cliente
-            </Link>
-          </Button>
+          <Can permissao="clientes.criar">
+            <Button asChild>
+              <Link href="/clientes/novo">
+                <Plus className="h-4 w-4" />
+                Novo Cliente
+              </Link>
+            </Button>
+          </Can>
         }
       />
 
@@ -85,6 +89,7 @@ export default function ClientesPage() {
           <TableHeader>
             <TableRow>
               <TableHead>Nome</TableHead>
+              <TableHead className="hidden md:table-cell">E-mail</TableHead>
               <TableHead>Responsável</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Solicitações</TableHead>
@@ -94,7 +99,7 @@ export default function ClientesPage() {
           <TableBody>
             {filtered.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="py-12 text-center text-sm text-zinc-500">
+                <TableCell colSpan={6} className="py-12 text-center text-sm text-zinc-500">
                   <div className="flex flex-col items-center gap-2">
                     <Users className="h-8 w-8 text-zinc-300 dark:text-zinc-600" />
                     <span>Nenhum cliente encontrado</span>
@@ -111,6 +116,9 @@ export default function ClientesPage() {
                     >
                       {cliente.nome}
                     </Link>
+                  </TableCell>
+                  <TableCell className="hidden text-zinc-500 md:table-cell">
+                    {cliente.email || <span className="text-zinc-300 dark:text-zinc-600">—</span>}
                   </TableCell>
                   <TableCell className="text-zinc-600 dark:text-zinc-400">
                     {cliente.responsavel.nome}

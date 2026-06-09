@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
-import { contratosMock } from "@/lib/mock-data"
+import { useData } from "@/lib/data-service"
 import type { Contrato } from "@/types"
 
 function formatCurrency(value: number) {
@@ -23,7 +23,8 @@ const statusVariant: Record<Contrato["status"], "success" | "secondary"> = {
 
 export default function ContratoDetalhesPage() {
   const params = useParams()
-  const contrato = contratosMock.find((c) => c.id === params.id)
+  const { contratos } = useData()
+  const contrato = contratos.find((c) => c.id === params.id)
 
   if (!contrato) {
     return (

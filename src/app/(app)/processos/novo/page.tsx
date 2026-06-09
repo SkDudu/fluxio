@@ -1,5 +1,7 @@
 "use client"
 
+import { useEffect } from "react"
+import { useRouter } from "next/navigation"
 import { useState } from "react"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
@@ -7,6 +9,7 @@ import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { useAuth } from "@/contexts/auth-context"
 import {
   Select,
   SelectContent,
@@ -15,17 +18,25 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Card, CardContent } from "@/components/ui/card"
-import { clientesMock, membrosMock } from "@/lib/mock-data"
-
-const templates = [
-  "Abertura de Empresa",
-  "Alteração Contratual",
-  "Imposto de Renda",
-  "Encerramento de Empresa",
-  "Personalizado",
-] as const
+import { useData } from "@/lib/data-service"
+import { getUsers } from "@/lib/auth-service"
+import { addProcesso, addSolicitacao, addMensagemSistema } from "@/lib/data-store"
+import { TEMPLATES, TEMPLATES_SOLICITACOES } from "@/lib/templates"
 
 export default function NovoProcessoPage() {
+  const router = useRouter()
+  const { pode, isLoading } = useAuth()
+  const { clientes } = useData()
+  const membros = getUsers().filter((m) => m.perfil !== "CLIENT" && m.perfil !== "OWNER")
+
+  useEffect(() => {
+    if (!isLoading && !pode("processos.criar")) {
+      router.push("/processos")
+    }
+  }, [isLoading, pode, router])
+
+  if (!pode("processos.criar")) return null
+
   const [nome, setNome] = useState("")
   const [cliente, setCliente] = useState("")
   const [responsavel, setResponsavel] = useState("")
@@ -34,14 +45,73 @@ export default function NovoProcessoPage() {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
 
-    const dados = {
-      nome,
-      cliente: clientesMock.find((c) => c.id === cliente),
-      responsavel: membrosMock.find((m) => m.id === responsavel),
-      template,
+    if (!nome.trim() || !cliente || !responsavel || !template) return
+
+    const clienteObj = clientes.find((c) => c.id === cliente)
+    const responsavelObj = membros.find((m) => m.id === responsavel)
+
+    const processoId = `p${Date.now()}`
+    const prazo30 = new Date()
+    prazo30.setDate(prazo30.getDate() + 30)
+
+    const titulosSolicitacoes =
+      template === "Personalizado" ? [] : TEMPLATES_SOLICITACOES[template] ?? []
+
+    const novasSolicitacoes = titulosSolicitacoes.map((titulo, idx) => {
+      const prazo = new Date()
+      prazo.setDate(prazo.getDate() + 7 * (idx + 1))
+      const solId = `s${Date.now()}_${idx}`
+      return {
+        id: solId,
+        titulo,
+        cliente: { id: cliente, nome: clienteObj?.nome ?? "" },
+        processo: { id: processoId, nome: nome.trim() },
+        responsavel: { id: responsavel, nome: responsavelObj?.nome ?? "" },
+        status: "ABERTA" as const,
+        prazo: {
+          data: prazo.toISOString().split("T")[0],
+          hora: "18:00",
+          timezone: "America/Sao_Paulo",
+        },
+        criadaEm: new Date().toISOString(),
+      }
+    })
+
+    const novoProcesso: import("@/types").Processo = {
+      id: processoId,
+      nome: nome.trim(),
+      cliente: { id: cliente, nome: clienteObj?.nome ?? "" },
+      responsavel: { id: responsavel, nome: responsavelObj?.nome ?? "" },
+      status: "EM_ANDAMENTO",
+      progresso: 0,
+      solicitacoes: novasSolicitacoes.map((s) => ({
+        id: s.id,
+        titulo: s.titulo,
+        status: s.status,
+      })),
     }
 
-    alert(JSON.stringify(dados, null, 2))
+    addProcesso(novoProcesso)
+    novasSolicitacoes.forEach((s) => addSolicitacao(s))
+
+    // Mensagem automática: processo criado
+    addMensagemSistema({
+      clienteId: cliente,
+      processoId: processoId,
+      texto: `🚀 Processo "${nome.trim()}" iniciado com ${novasSolicitacoes.length} solicitação${novasSolicitacoes.length !== 1 ? "ões" : ""}.`,
+    })
+
+    // Mensagens automáticas: cada solicitação criada
+    novasSolicitacoes.forEach((s) => {
+      addMensagemSistema({
+        clienteId: cliente,
+        solicitacaoId: s.id,
+        processoId: processoId,
+        texto: `📋 Solicitação criada: "${s.titulo}"`,
+      })
+    })
+
+    router.push("/processos")
   }
 
   return (
@@ -79,7 +149,7 @@ export default function NovoProcessoPage() {
                   <SelectValue placeholder="Selecione um cliente" />
                 </SelectTrigger>
                 <SelectContent>
-                  {clientesMock.map((c) => (
+                  {clientes.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
                       {c.nome}
                     </SelectItem>
@@ -95,7 +165,7 @@ export default function NovoProcessoPage() {
                   <SelectValue placeholder="Selecione um responsável" />
                 </SelectTrigger>
                 <SelectContent>
-                  {membrosMock.map((m) => (
+                  {membros.map((m) => (
                     <SelectItem key={m.id} value={m.id}>
                       {m.nome}
                     </SelectItem>
@@ -111,7 +181,7 @@ export default function NovoProcessoPage() {
                   <SelectValue placeholder="Selecione um template" />
                 </SelectTrigger>
                 <SelectContent>
-                  {templates.map((t) => (
+                  {TEMPLATES.map((t) => (
                     <SelectItem key={t} value={t}>
                       {t}
                     </SelectItem>

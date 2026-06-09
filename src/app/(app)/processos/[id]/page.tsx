@@ -1,9 +1,9 @@
 "use client"
 
 import { useMemo } from "react"
-import { useParams } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeft, CheckCircle } from "lucide-react"
+import { ArrowLeft, CheckCircle, Trash2 } from "lucide-react"
 import { PageHeader } from "@/components/page-header"
 import { StatusIndicator, StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
@@ -18,7 +18,8 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
-import { processosMock, solicitacoesMock } from "@/lib/mock-data"
+import { useData } from "@/lib/data-service"
+import { removeProcesso } from "@/lib/data-store"
 import type { Processo } from "@/types"
 
 const statusLabel: Record<Processo["status"], string> = {
@@ -47,16 +48,18 @@ function getTimelineStatus(processo: Processo, stepKey: string) {
 
 export default function ProcessoDetalhesPage() {
   const params = useParams()
+  const router = useRouter()
   const id = params.id as string
+  const { processos, solicitacoes } = useData()
 
   const processo = useMemo(
-    () => processosMock.find((p) => p.id === id),
+    () => processos.find((p) => p.id === id),
     [id]
   )
 
   const solicitacoesDoProcesso = useMemo(
     () =>
-      solicitacoesMock.filter((s) => s.processo?.id === id),
+      solicitacoes.filter((s) => s.processo?.id === id),
     [id]
   )
 
@@ -100,12 +103,27 @@ export default function ProcessoDetalhesPage() {
       <PageHeader
         title={processo.nome}
         actions={
-          processo.status === "EM_ANDAMENTO" && (
-            <Button>
-              <CheckCircle className="mr-2 h-4 w-4" />
-              Concluir Processo
+          <div className="flex items-center gap-2">
+            {processo.status === "EM_ANDAMENTO" && (
+              <Button>
+                <CheckCircle className="mr-2 h-4 w-4" />
+                Concluir Processo
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              className="text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+              onClick={() => {
+                if (confirm("Tem certeza que deseja remover este processo? As solicitações vinculadas também serão removidas.")) {
+                  removeProcesso(id)
+                  router.push("/processos")
+                }
+              }}
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Remover
             </Button>
-          )
+          </div>
         }
       />
 
@@ -208,7 +226,7 @@ export default function ProcessoDetalhesPage() {
                     </div>
 
                     {/* Content */}
-                    <div className="ml-3">
+                    <div className="ml-9">
                       <span
                         className={`text-sm ${
                           status === "completed"

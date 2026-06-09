@@ -45,6 +45,92 @@ export interface Cliente {
   status: "ATIVO" | "INATIVO"
   qtdSolicitacoes: number
   createdAt: string
+  email?: string
+  telefone?: string
+}
+
+export type StatusProspect = "NOVO" | "EM_NEGOCIACAO" | "AGUARDANDO_PAGAMENTO" | "CONVERTIDO" | "PERDIDO"
+
+export type StatusProposta = "PENDENTE" | "ENVIADA" | "ACEITA" | "RECUSADA"
+
+export interface Proposta {
+  id: string
+  valor: number
+  descricao: string
+  status: StatusProposta
+  enviadaEm?: string
+}
+
+export interface Prospect {
+  id: string
+  nome: string
+  email: string
+  telefone?: string
+  origem?: string
+  observacoes?: string
+  responsavel: MembroResumo
+  status: StatusProspect
+  proposta?: Proposta
+  cobrancaValor?: number
+  cobrancaStatus?: "PENDENTE" | "PAGA"
+  createdAt: string
+  convertidoEm?: string
+  clienteId?: string
+}
+
+export type Perfil = "OWNER" | "MANAGER" | "ACCOUNTANT" | "ANALYST" | "VIEWER" | "CLIENT"
+
+export interface Permissoes {
+  clientes: {
+    criar: boolean
+    editar: boolean
+    excluir: boolean
+    visualizar: boolean
+  }
+  processos: {
+    criar: boolean
+    editar: boolean
+    encerrar: boolean
+    visualizar: boolean
+  }
+  solicitacoes: {
+    criar: boolean
+    editar: boolean
+    atribuir: boolean
+    concluir: boolean
+    cancelar: boolean
+    visualizar: boolean
+    visualizarTodas: boolean
+  }
+  financeiro: {
+    acessoTotal: boolean
+    visualizar: boolean
+  }
+  equipe: {
+    convidar: boolean
+    remover: boolean
+    alterarPermissoes: boolean
+    visualizar: boolean
+  }
+  comercial: {
+    visualizar: boolean
+    criar: boolean
+    editar: boolean
+    excluir: boolean
+    converter: boolean
+  }
+  documentos: {
+    enviar: boolean
+    aprovar: boolean
+    rejeitar: boolean
+    excluir: boolean
+  }
+  comunicacao: {
+    responder: boolean
+  }
+  configuracoes: {
+    acessoTotal: boolean
+  }
 }
 
 export interface Membro {
@@ -53,6 +139,7 @@ export interface Membro {
   email: string
   senha?: string
   cargo: string
+  perfil: Perfil
   avatar?: string
   status: "ATIVO" | "INATIVO"
   solicitacoesAtribuidas: number
@@ -60,11 +147,15 @@ export interface Membro {
 
 export interface Mensagem {
   id: string
-  solicitacaoId: string
-  autor: { nome: string; avatar?: string }
+  clienteId: string
+  solicitacaoId?: string
+  processoId?: string
+  autor: { nome: string; avatar?: string; perfil: "EQUIPE" | "CLIENTE" | "SISTEMA" }
   texto: string
+  tipo: "manual" | "sistema"
   criadaEm: string
   lida: boolean
+  documentoId?: string
 }
 
 export interface Documento {
@@ -76,6 +167,7 @@ export interface Documento {
   solicitacao?: string
   categoria: string
   enviadoEm: string
+  recebidoEm?: string
   status: "SOLICITADO" | "RECEBIDO" | "APROVADO" | "REJEITADO"
 }
 

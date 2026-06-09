@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
-import { cobrancasMock } from "@/lib/mock-data"
+import { useData } from "@/lib/data-service"
 import type { Cobranca } from "@/types"
 
 function formatCurrency(value: number) {
@@ -28,7 +28,8 @@ const statusVariant: Record<Cobranca["status"], "warning" | "success" | "destruc
 
 export default function CobrancaDetalhesPage() {
   const params = useParams()
-  const cobranca = cobrancasMock.find((c) => c.id === params.id)
+  const { cobrancas } = useData()
+  const cobranca = cobrancas.find((c) => c.id === params.id)
 
   if (!cobranca) {
     return (

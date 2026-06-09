@@ -24,16 +24,18 @@ import {
 import { PageHeader } from "@/components/page-header"
 import { StatusBadge } from "@/components/status-badge"
 import { EmptyState } from "@/components/empty-state"
-import { solicitacoesMock, clientesMock, membrosMock } from "@/lib/mock-data"
+import { Can } from "@/components/can"
+import { useData } from "@/lib/data-service"
 
 export default function SolicitacoesPage() {
   const [search, setSearch] = useState("")
   const [filterStatus, setFilterStatus] = useState("")
   const [filterCliente, setFilterCliente] = useState("")
   const [filterResponsavel, setFilterResponsavel] = useState("")
+  const { solicitacoes, clientes, membros } = useData()
 
   const filtered = useMemo(() => {
-    return solicitacoesMock.filter((s) => {
+    return solicitacoes.filter((s) => {
       const term = search.toLowerCase()
       const matchSearch =
         !search ||
@@ -54,12 +56,14 @@ export default function SolicitacoesPage() {
       <PageHeader
         title="Solicitações"
         actions={
-          <Link href="/solicitacoes/nova">
-            <Button>
-              <Plus className="h-4 w-4" />
-              Nova Solicitação
-            </Button>
-          </Link>
+          <Can permissao="solicitacoes.criar">
+            <Link href="/solicitacoes/nova">
+              <Button>
+                <Plus className="h-4 w-4" />
+                Nova Solicitação
+              </Button>
+            </Link>
+          </Can>
         }
       />
 
@@ -101,7 +105,7 @@ export default function SolicitacoesPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos os clientes</SelectItem>
-              {clientesMock.map((c) => (
+              {clientes.map((c) => (
                 <SelectItem key={c.id} value={c.id}>
                   {c.nome}
                 </SelectItem>
@@ -120,7 +124,7 @@ export default function SolicitacoesPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos os responsáveis</SelectItem>
-              {membrosMock.map((m) => (
+              {membros.map((m) => (
                 <SelectItem key={m.id} value={m.id}>
                   {m.nome}
                 </SelectItem>

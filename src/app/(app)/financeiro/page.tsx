@@ -1,26 +1,40 @@
 "use client"
 
+import { useEffect } from "react"
+import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { ArrowUpRight, CreditCard, FileText, TrendingUp } from "lucide-react"
 
 import { PageHeader } from "@/components/page-header"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { contratosMock, cobrancasMock } from "@/lib/mock-data"
+import { useAuth } from "@/contexts/auth-context"
+import { useData } from "@/lib/data-service"
 
 function formatCurrency(value: number) {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
 }
 
 export default function FinanceiroPage() {
-  const receitaMensal = contratosMock
+  const router = useRouter()
+  const { pode, isLoading } = useAuth()
+  const { contratos, cobrancas } = useData()
+
+  useEffect(() => {
+    if (!isLoading && !pode("financeiro.visualizar")) {
+      router.push("/dashboard")
+    }
+  }, [isLoading, pode, router])
+
+  if (!pode("financeiro.visualizar")) return null
+  const receitaMensal = contratos
     .filter((c) => c.status === "ATIVO")
     .reduce((acc, c) => acc + c.valor, 0)
 
-  const inadimplencia = cobrancasMock
+  const inadimplencia = cobrancas
     .filter((c) => c.status === "PENDENTE" || c.status === "ATRASADA")
     .reduce((acc, c) => acc + c.valor, 0)
 
-  const contratosAtivos = contratosMock.filter((c) => c.status === "ATIVO").length
+  const contratosAtivos = contratos.filter((c) => c.status === "ATIVO").length
 
   const indicators = [
     {

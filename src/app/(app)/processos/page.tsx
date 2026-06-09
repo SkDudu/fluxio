@@ -6,6 +6,7 @@ import { Search, Plus, Eye } from "lucide-react"
 import { PageHeader } from "@/components/page-header"
 import { StatusIndicator, StatusBadge } from "@/components/status-badge"
 import { EmptyState } from "@/components/empty-state"
+import { Can } from "@/components/can"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -17,7 +18,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Card, CardContent } from "@/components/ui/card"
-import { processosMock } from "@/lib/mock-data"
+import { useData } from "@/lib/data-service"
 import type { Processo } from "@/types"
 
 const statusLabel: Record<Processo["status"], string> = {
@@ -28,12 +29,13 @@ const statusLabel: Record<Processo["status"], string> = {
 
 export default function ProcessosPage() {
   const [searchQuery, setSearchQuery] = useState("")
+  const { processos } = useData()
 
   const filteredProcessos = useMemo(() => {
-    if (!searchQuery.trim()) return processosMock
+    if (!searchQuery.trim()) return processos
 
     const q = searchQuery.toLowerCase().trim()
-    return processosMock.filter(
+    return processos.filter(
       (p) =>
         p.nome.toLowerCase().includes(q) ||
         p.cliente.nome.toLowerCase().includes(q) ||
@@ -46,12 +48,14 @@ export default function ProcessosPage() {
       <PageHeader
         title="Processos"
         actions={
-          <Link href="/processos/novo">
-            <Button>
-              <Plus className="mr-2 h-4 w-4" />
-              Novo Processo
-            </Button>
-          </Link>
+          <Can permissao="processos.criar">
+            <Link href="/processos/novo">
+              <Button>
+                <Plus className="mr-2 h-4 w-4" />
+                Novo Processo
+              </Button>
+            </Link>
+          </Can>
         }
       />
 

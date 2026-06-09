@@ -19,6 +19,9 @@ export default function AppLayout({
     if (!isLoading && !user) {
       router.push("/login")
     }
+    if (!isLoading && user?.perfil === "CLIENT") {
+      router.push("/minha-conta")
+    }
   }, [isLoading, user, router])
 
   if (isLoading) {
@@ -35,7 +38,9 @@ export default function AppLayout({
 
   return (
     <div className="flex h-screen">
-      <AppSidebar currentPath={pathname} />
+      <div className="hidden md:flex">
+        <AppSidebar currentPath={pathname} />
+      </div>
       <div className="flex flex-1 flex-col overflow-hidden">
         <AppHeader currentPath={pathname} />
         <main className="flex-1 overflow-y-auto p-6">{children}</main>

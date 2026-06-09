@@ -17,6 +17,7 @@ import {
 import {
   Sheet,
   SheetContent,
+  SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
 import { AppSidebar } from "./app-sidebar"
@@ -48,6 +49,7 @@ export function AppHeader({ currentPath = "" }: AppHeaderProps) {
           </Button>
         </SheetTrigger>
         <SheetContent side="left" className="p-0">
+          <SheetTitle className="sr-only">Menu de navegação</SheetTitle>
           <AppSidebar currentPath={currentPath} />
         </SheetContent>
       </Sheet>

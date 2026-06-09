@@ -17,10 +17,13 @@ import {
 } from "@/components/ui/select"
 import { Card, CardContent } from "@/components/ui/card"
 import { PageHeader } from "@/components/page-header"
-import { clientesMock, processosMock, membrosMock } from "@/lib/mock-data"
+import { useData } from "@/lib/data-service"
+import { getUsers } from "@/lib/auth-service"
 
 export default function NovaSolicitacaoPage() {
   const router = useRouter()
+  const { clientes, processos: processosData } = useData()
+  const membros = getUsers().filter((m) => m.perfil !== "CLIENT" && m.perfil !== "OWNER")
   const [titulo, setTitulo] = useState("")
   const [clienteId, setClienteId] = useState("")
   const [processoId, setProcessoId] = useState("")
@@ -38,11 +41,11 @@ export default function NovaSolicitacaoPage() {
 
     alert(
       `Solicitação "${titulo}" criada com sucesso!\n\n` +
-        `Cliente: ${clientesMock.find((c) => c.id === clienteId)?.nome}\n` +
-        `Responsável: ${membrosMock.find((m) => m.id === responsavelId)?.nome}\n` +
+        `Cliente: ${clientes.find((c) => c.id === clienteId)?.nome}\n` +
+        `Responsável: ${membros.find((m) => m.id === responsavelId)?.nome}\n` +
         `Prazo: ${new Date(prazo).toLocaleDateString("pt-BR")}\n` +
         (processoId
-          ? `Processo: ${processosMock.find((p) => p.id === processoId)?.nome}\n`
+          ? `Processo: ${processosData.find((p) => p.id === processoId)?.nome}\n`
           : "") +
         (observacoes ? `Observações: ${observacoes}` : "")
     )
@@ -50,7 +53,7 @@ export default function NovaSolicitacaoPage() {
     router.push("/solicitacoes")
   }
 
-  const processosFiltrados = processosMock.filter(
+  const processosFiltrados = processosData.filter(
     (p) => !clienteId || p.cliente.id === clienteId
   )
 
@@ -83,7 +86,7 @@ export default function NovaSolicitacaoPage() {
                     <SelectValue placeholder="Selecione um cliente" />
                   </SelectTrigger>
                   <SelectContent>
-                    {clientesMock.map((c) => (
+                    {clientes.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
                         {c.nome}
                       </SelectItem>
@@ -104,7 +107,7 @@ export default function NovaSolicitacaoPage() {
                     <SelectValue placeholder="Selecione um responsável" />
                   </SelectTrigger>
                   <SelectContent>
-                    {membrosMock.map((m) => (
+                    {membros.map((m) => (
                       <SelectItem key={m.id} value={m.id}>
                         {m.nome}
                       </SelectItem>

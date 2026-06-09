@@ -39,16 +39,16 @@ export default function LoginPage() {
 
     const ok = login(email, senha)
     if (ok) {
-      router.push("/dashboard")
+      const session = JSON.parse(localStorage.getItem("fluxio_user") ?? "{}")
+      if (session.perfil === "CLIENT") {
+        router.push("/minha-conta")
+      } else {
+        router.push("/dashboard")
+      }
     } else {
       setErro("E-mail ou senha inválidos.")
       setLoading(false)
     }
-  }
-
-  function preencherMock(email: string, senha: string) {
-    setEmail(email)
-    setSenha(senha)
   }
 
   return (
@@ -110,37 +110,6 @@ export default function LoginPage() {
               Criar conta
             </Link>
           </p>
-          <div className="flex flex-wrap justify-center gap-2">
-            <span className="text-xs text-zinc-400">Testar como:</span>
-            <button
-              type="button"
-              onClick={() => preencherMock("carlos@escritorio.com", "Dev1234@")}
-              className="text-xs text-blue-600 hover:underline"
-            >
-              Carlos
-            </button>
-            <button
-              type="button"
-              onClick={() => preencherMock("ana@escritorio.com", "Dev1234@")}
-              className="text-xs text-blue-600 hover:underline"
-            >
-              Ana
-            </button>
-            <button
-              type="button"
-              onClick={() => preencherMock("pedro@escritorio.com", "Dev1234@")}
-              className="text-xs text-blue-600 hover:underline"
-            >
-              Pedro
-            </button>
-            <button
-              type="button"
-              onClick={() => preencherMock("marina@escritorio.com", "Dev1234@")}
-              className="text-xs text-blue-600 hover:underline"
-            >
-              Marina
-            </button>
-          </div>
         </CardFooter>
       </Card>
     </div>

@@ -22,7 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { documentosMock } from "@/lib/mock-data"
+import { useData } from "@/lib/data-service"
 import type { Documento } from "@/types"
 
 const statusVariant: Record<Documento["status"], "warning" | "info" | "success" | "destructive"> = {
@@ -32,8 +32,6 @@ const statusVariant: Record<Documento["status"], "warning" | "info" | "success" 
   REJEITADO: "destructive",
 }
 
-const clientes = Array.from(new Set(documentosMock.map((d) => d.cliente)))
-const categorias = Array.from(new Set(documentosMock.map((d) => d.categoria)))
 
 function formatDate(dateStr: string) {
   return new Intl.DateTimeFormat("pt-BR").format(new Date(dateStr))
@@ -43,8 +41,12 @@ export default function DocumentosPage() {
   const [search, setSearch] = useState("")
   const [clienteFilter, setClienteFilter] = useState("all")
   const [categoriaFilter, setCategoriaFilter] = useState("all")
+  const { documentos } = useData()
 
-  const filtered = documentosMock.filter((doc) => {
+  const clientes = Array.from(new Set(documentos.map((d) => d.cliente)))
+  const categorias = Array.from(new Set(documentos.map((d) => d.categoria)))
+
+  const filtered = documentos.filter((doc) => {
     const matchesSearch = doc.nome.toLowerCase().includes(search.toLowerCase())
     const matchesCliente = clienteFilter === "all" || doc.cliente === clienteFilter
     const matchesCategoria = categoriaFilter === "all" || doc.categoria === categoriaFilter
